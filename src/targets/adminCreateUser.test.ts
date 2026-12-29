@@ -5,7 +5,12 @@ import { newMockUserPoolService } from "../__tests__/mockUserPoolService";
 import { UUID } from "../__tests__/patterns";
 import { TestContext } from "../__tests__/testContext";
 import * as TDB from "../__tests__/testDataBuilder";
-import { InvalidParameterError, UsernameExistsError } from "../errors";
+import {
+  InvalidParameterError,
+  UnsupportedUserStateError,
+  UserNotFoundError,
+  UsernameExistsError,
+} from "../errors";
 import { Messages, UserPoolService } from "../services";
 import { AdminCreateUser, AdminCreateUserTarget } from "./adminCreateUser";
 import { Config, DefaultConfig } from "../server/config";
@@ -86,6 +91,68 @@ describe("AdminCreateUser target", () => {
       UserStatus: "FORCE_CHANGE_PASSWORD",
       Username: "user-supplied",
       RefreshTokens: [],
+    });
+  });
+
+  describe("MessageAction=RESEND", () => {
+    const resend = (Username: string) =>
+      adminCreateUser(TestContext, {
+        DesiredDeliveryMediums: ["EMAIL"],
+        MessageAction: "RESEND",
+        Username,
+        UserPoolId: "test",
+      });
+
+    it("sends a fresh temporary password to a user who has not chosen one", async () => {
+      const existing = {
+        ...TDB.user({
+          UserStatus: "FORCE_CHANGE_PASSWORD",
+          Attributes: [{ Name: "email", Value: "invited@example.com" }],
+        }),
+        Password: "OldTemp1!",
+      };
+      mockUserPoolService.getUserByUsername.mockResolvedValue(existing);
+
+      await resend(existing.Username);
+
+      const saved = mockUserPoolService.saveUser.mock.calls[0][1];
+      expect(saved.Password).not.toEqual("OldTemp1!");
+      expect(saved.UserStatus).toEqual("FORCE_CHANGE_PASSWORD");
+      expect(saved.UserCreateDate).toEqual(existing.UserCreateDate);
+      expect(mockMessages.deliver).toHaveBeenCalledWith(
+        TestContext,
+        "AdminCreateUser",
+        null,
+        "test",
+        saved,
+        saved.Password,
+        undefined,
+        {
+          AttributeName: "email",
+          DeliveryMedium: "EMAIL",
+          Destination: "invited@example.com",
+        }
+      );
+    });
+
+    it("refuses a user who has already chosen a password", async () => {
+      const existing = TDB.user({ UserStatus: "CONFIRMED" });
+      mockUserPoolService.getUserByUsername.mockResolvedValue(existing);
+
+      await expect(resend(existing.Username)).rejects.toBeInstanceOf(
+        UnsupportedUserStateError
+      );
+      expect(mockUserPoolService.saveUser).not.toHaveBeenCalled();
+      expect(mockMessages.deliver).not.toHaveBeenCalled();
+    });
+
+    it("refuses an unknown user", async () => {
+      mockUserPoolService.getUserByUsername.mockResolvedValue(null);
+
+      await expect(resend("nobody")).rejects.toEqual(
+        new UserNotFoundError("User does not exist.")
+      );
+      expect(mockUserPoolService.saveUser).not.toHaveBeenCalled();
     });
   });
 

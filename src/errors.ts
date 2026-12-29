@@ -48,6 +48,21 @@ export class InvalidPasswordError extends CognitoError {
   }
 }
 
+export class PasswordHistoryPolicyViolationError extends CognitoError {
+  public constructor() {
+    super(
+      "PasswordHistoryPolicyViolationException",
+      "Password has previously been used"
+    );
+  }
+}
+
+export class UnsupportedUserStateError extends CognitoError {
+  public constructor(message: string) {
+    super("UnsupportedUserStateException", message);
+  }
+}
+
 export class PasswordResetRequiredError extends CognitoError {
   public constructor() {
     super("PasswordResetRequiredException", "Password reset required");

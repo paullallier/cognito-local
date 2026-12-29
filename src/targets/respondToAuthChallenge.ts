@@ -9,6 +9,7 @@ import {
   UnsupportedError,
 } from "../errors";
 import { Services } from "../services";
+import { withNewPassword } from "../services/passwordHistory";
 import { Target } from "./Target";
 
 export type RespondToAuthChallengeTarget = Target<
@@ -69,10 +70,15 @@ export const RespondToAuthChallenge =
         );
       }
 
-      // TODO: validate the password?
+      // Cognito only issues this challenge to a user who must change a
+      // temporary password; a session cannot be used to bypass that.
+      if (user.UserStatus !== "FORCE_CHANGE_PASSWORD") {
+        throw new NotAuthorizedError("Invalid session for the user.");
+      }
+
       await userPool.saveUser(ctx, {
         ...user,
-        Password: req.ChallengeResponses.NEW_PASSWORD,
+        ...withNewPassword(userPool, user, req.ChallengeResponses.NEW_PASSWORD),
         UserLastModifiedDate: clock.get(),
         UserStatus: "CONFIRMED",
       });

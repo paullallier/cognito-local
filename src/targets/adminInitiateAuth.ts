@@ -4,11 +4,13 @@ import {
 } from "aws-sdk/clients/cognitoidentityserviceprovider";
 import {
   InvalidParameterError,
-  InvalidPasswordError,
   NotAuthorizedError,
+  PasswordResetRequiredError,
   UnsupportedError,
   UserNotConfirmedException,
 } from "../errors";
+import { v4 } from "uuid";
+import { attributesToRecord } from "../services/userPoolService";
 import { Services } from "../services";
 import { Target } from "./Target";
 import { Context } from "../services/context";
@@ -68,12 +70,37 @@ const adminUserPasswordAuthFlow = async (
     throw new NotAuthorizedError();
   }
 
+  if (user.UserStatus === "RESET_REQUIRED") {
+    throw new PasswordResetRequiredError();
+  }
+
   if (user.Password !== req.AuthParameters.PASSWORD) {
-    throw new InvalidPasswordError();
+    // Cognito answers a wrong password as NotAuthorizedException; InvalidPasswordException
+    // is only for a new password that breaks the pool policy.
+    throw new NotAuthorizedError("Incorrect username or password.");
+  }
+
+  if (!user.Enabled) {
+    throw new NotAuthorizedError("User is disabled.");
   }
 
   if (user.UserStatus === "UNCONFIRMED") {
     throw new UserNotConfirmedException();
+  }
+
+  // As in Cognito: the right temporary password signs in only as far as the
+  // challenge to choose a new password (answered with RespondToAuthChallenge).
+  if (user.UserStatus === "FORCE_CHANGE_PASSWORD") {
+    return {
+      ChallengeName: "NEW_PASSWORD_REQUIRED",
+      ChallengeParameters: {
+        USER_ID_FOR_SRP: user.Username,
+        requiredAttributes: JSON.stringify([]),
+        userAttributes: JSON.stringify(attributesToRecord(user.Attributes)),
+      },
+      Session: v4(),
+      AuthenticationResult: undefined,
+    };
   }
 
   const userGroups = await userPool.listUserGroupMembership(ctx, user);

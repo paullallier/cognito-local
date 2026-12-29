@@ -5,6 +5,7 @@ import {
 import { CodeMismatchError, UserNotFoundError } from "../errors";
 import { Services } from "../services";
 import { attribute, attributesAppend } from "../services/userPoolService";
+import { withNewPassword } from "../services/passwordHistory";
 import { Target } from "./Target";
 
 export type ConfirmForgotPasswordTarget = Target<
@@ -39,7 +40,7 @@ export const ConfirmForgotPassword =
       UserLastModifiedDate: clock.get(),
       UserStatus: "CONFIRMED",
       ConfirmationCode: undefined,
-      Password: req.Password,
+      ...withNewPassword(userPool, user, req.Password),
     };
 
     await userPool.saveUser(ctx, updatedUser);

@@ -13,6 +13,7 @@ import { AdminListGroupsForUser } from "./adminListGroupsForUser";
 import { AdminRemoveUserFromGroup } from "./adminRemoveUserFromGroup";
 import { AdminSetUserPassword } from "./adminSetUserPassword";
 import { AdminUpdateUserAttributes } from "./adminUpdateUserAttributes";
+import { AdminUserGlobalSignOut } from "./adminUserGlobalSignOut";
 import { ChangePassword } from "./changePassword";
 import { ConfirmForgotPassword } from "./confirmForgotPassword";
 import { ConfirmSignUp } from "./confirmSignUp";
@@ -31,6 +32,7 @@ import { GetGroup } from "./getGroup";
 import { GetUser } from "./getUser";
 import { GetUserAttributeVerificationCode } from "./getUserAttributeVerificationCode";
 import { GetUserPoolMfaConfig } from "./getUserPoolMfaConfig";
+import { GlobalSignOut } from "./globalSignOut";
 import { InitiateAuth } from "./initiateAuth";
 import { ListGroups } from "./listGroups";
 import { ListUserPoolClients } from "./listUserPoolClients";
@@ -61,6 +63,7 @@ export const Targets = {
   AdminRemoveUserFromGroup,
   AdminSetUserPassword,
   AdminUpdateUserAttributes,
+  AdminUserGlobalSignOut,
   ChangePassword,
   ConfirmForgotPassword,
   ConfirmSignUp,
@@ -79,6 +82,7 @@ export const Targets = {
   GetUser,
   GetUserAttributeVerificationCode,
   GetUserPoolMfaConfig,
+  GlobalSignOut,
   InitiateAuth,
   ListGroups,
   ListUserPoolClients,
