@@ -1,9 +1,9 @@
 FROM node:14-alpine as builder
 WORKDIR /app
 
-# dependencies
+# dependencies (no git hooks: the build context has no .git for husky)
 ADD package.json yarn.lock ./
-RUN yarn --frozen-lockfile
+RUN HUSKY=0 yarn --frozen-lockfile
 
 # library code
 ADD src src
