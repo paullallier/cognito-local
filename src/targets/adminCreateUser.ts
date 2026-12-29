@@ -7,7 +7,8 @@ import shortUUID from "short-uuid";
 import * as uuid from "uuid";
 import {
   InvalidParameterError,
-  UnsupportedError,
+  UnsupportedUserStateError,
+  UserNotFoundError,
   UsernameExistsError,
 } from "../errors";
 import { Messages, Services, UserPoolService } from "../services";
@@ -19,6 +20,7 @@ import {
   User,
 } from "../services/userPoolService";
 import { userToResponseObject } from "./responses";
+import { withNewPassword } from "../services/passwordHistory";
 import { Target } from "./Target";
 
 const generator = shortUUID(
@@ -107,8 +109,40 @@ export const AdminCreateUser =
     const existingUser = await userPool.getUserByUsername(ctx, req.Username);
     const supressWelcomeMessage = req.MessageAction === "SUPPRESS";
 
-    if (existingUser && req.MessageAction === "RESEND") {
-      throw new UnsupportedError("AdminCreateUser with MessageAction=RESEND");
+    if (req.MessageAction === "RESEND") {
+      // A fresh temporary password and a new invitation, only for a user who
+      // has not yet chosen their own password (as in Cognito).
+      if (!existingUser) {
+        throw new UserNotFoundError("User does not exist.");
+      }
+      if (existingUser.UserStatus !== "FORCE_CHANGE_PASSWORD") {
+        throw new UnsupportedUserStateError(
+          "Resend not possible. " +
+            existingUser.Username +
+            " status is not FORCE_CHANGE_PASSWORD."
+        );
+      }
+
+      const resentPassword =
+        req.TemporaryPassword ??
+        process.env.CODE ??
+        generator.new().slice(0, 6);
+      const resentUser: User = {
+        ...existingUser,
+        ...withNewPassword(userPool, existingUser, resentPassword),
+        UserLastModifiedDate: clock.get(),
+      };
+      await userPool.saveUser(ctx, resentUser);
+      await deliverWelcomeMessage(
+        ctx,
+        req,
+        resentPassword,
+        resentUser,
+        messages,
+        userPool
+      );
+
+      return { User: userToResponseObject(resentUser) };
     } else if (existingUser) {
       throw new UsernameExistsError();
     }
@@ -144,7 +178,6 @@ export const AdminCreateUser =
     await userPool.saveUser(ctx, user);
 
     // TODO: should throw InvalidParameterException when a non-email is supplied as the Username when the pool has email as a UsernameAttribute
-    // TODO: support MessageAction=="RESEND"
     // TODO: should generate a TemporaryPassword if one isn't set
     // TODO: support ForceAliasCreation
     // TODO: support PreSignIn lambda and ValidationData

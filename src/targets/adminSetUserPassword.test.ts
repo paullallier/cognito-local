@@ -3,7 +3,10 @@ import { newMockCognitoService } from "../__tests__/mockCognitoService";
 import { newMockUserPoolService } from "../__tests__/mockUserPoolService";
 import { TestContext } from "../__tests__/testContext";
 import * as TDB from "../__tests__/testDataBuilder";
-import { UserNotFoundError } from "../errors";
+import {
+  PasswordHistoryPolicyViolationError,
+  UserNotFoundError,
+} from "../errors";
 import { UserPoolService } from "../services";
 import {
   AdminSetUserPassword,
@@ -87,6 +90,48 @@ describe("AdminSetUser target", () => {
       UserLastModifiedDate: newDate,
       UserStatus: "CONFIRMED",
     });
+  });
+
+  it("refuses a password the user has used when the pool keeps a history", async () => {
+    mockUserPoolService.options.Policies = {
+      PasswordPolicy: { PasswordHistorySize: 10 } as Record<string, unknown>,
+    };
+    const existingUser = { ...TDB.user(), Password: "TempPassword1!" };
+    mockUserPoolService.getUserByUsername.mockResolvedValue(existingUser);
+
+    await expect(
+      adminSetUserPassword(TestContext, {
+        Username: existingUser.Username,
+        UserPoolId: "test",
+        Password: "TempPassword1!",
+        Permanent: true,
+      })
+    ).rejects.toEqual(new PasswordHistoryPolicyViolationError());
+    expect(mockUserPoolService.saveUser).not.toHaveBeenCalled();
+  });
+
+  it("records the new password in the history when the pool keeps one", async () => {
+    mockUserPoolService.options.Policies = {
+      PasswordPolicy: { PasswordHistorySize: 10 } as Record<string, unknown>,
+    };
+    const existingUser = { ...TDB.user(), Password: "TempPassword1!" };
+    mockUserPoolService.getUserByUsername.mockResolvedValue(existingUser);
+
+    await adminSetUserPassword(TestContext, {
+      Username: existingUser.Username,
+      UserPoolId: "test",
+      Password: "NewPassword1!",
+      Permanent: true,
+    });
+
+    expect(mockUserPoolService.saveUser).toHaveBeenCalledWith(
+      TestContext,
+      expect.objectContaining({
+        Password: "NewPassword1!",
+        PasswordHistory: ["NewPassword1!", "TempPassword1!"],
+        UserStatus: "CONFIRMED",
+      })
+    );
   });
 
   it("handles trying to set a password for an invalid user", async () => {

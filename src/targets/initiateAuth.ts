@@ -6,7 +6,6 @@ import {
 import { v4 } from "uuid";
 import {
   InvalidParameterError,
-  InvalidPasswordError,
   NotAuthorizedError,
   PasswordResetRequiredError,
   UnsupportedError,
@@ -175,11 +174,17 @@ const userPasswordAuthFlow = async (
   if (user.UserStatus === "RESET_REQUIRED") {
     throw new PasswordResetRequiredError();
   }
+  if (user.Password !== req.AuthParameters.PASSWORD) {
+    // Cognito answers a wrong password as NotAuthorizedException; InvalidPasswordException
+    // is only for a new password that breaks the pool policy.
+    throw new NotAuthorizedError("Incorrect username or password.");
+  }
+  if (!user.Enabled) {
+    throw new NotAuthorizedError("User is disabled.");
+  }
+  // The challenge only follows the right temporary password, as in Cognito.
   if (user.UserStatus === "FORCE_CHANGE_PASSWORD") {
     return newPasswordChallenge(user);
-  }
-  if (user.Password !== req.AuthParameters.PASSWORD) {
-    throw new InvalidPasswordError();
   }
   if (user.UserStatus === "UNCONFIRMED") {
     throw new UserNotConfirmedException();

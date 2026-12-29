@@ -8,7 +8,6 @@ import { TestContext } from "../__tests__/testContext";
 import * as TDB from "../__tests__/testDataBuilder";
 import {
   InvalidParameterError,
-  InvalidPasswordError,
   NotAuthorizedError,
   PasswordResetRequiredError,
 } from "../errors";
@@ -73,7 +72,9 @@ describe("InitiateAuth target", () => {
             PASSWORD: "bad-password",
           },
         })
-      ).rejects.toBeInstanceOf(InvalidPasswordError);
+      ).rejects.toEqual(
+        new NotAuthorizedError("Incorrect username or password.")
+      );
     });
 
     it("throws when user requires reset", async () => {
@@ -492,13 +493,28 @@ describe("InitiateAuth target", () => {
         mockUserPoolService.getUserByUsername.mockResolvedValue(user);
       });
 
+      it("refuses a wrong temporary password before any challenge", async () => {
+        await expect(
+          initiateAuth(TestContext, {
+            ClientId: userPoolClient.ClientId,
+            AuthFlow: "USER_PASSWORD_AUTH",
+            AuthParameters: {
+              USERNAME: user.Username,
+              PASSWORD: "bad-password",
+            },
+          })
+        ).rejects.toEqual(
+          new NotAuthorizedError("Incorrect username or password.")
+        );
+      });
+
       it("responds with a NEW_PASSWORD_REQUIRED challenge", async () => {
         const response = await initiateAuth(TestContext, {
           ClientId: userPoolClient.ClientId,
           AuthFlow: "USER_PASSWORD_AUTH",
           AuthParameters: {
             USERNAME: user.Username,
-            PASSWORD: "bad-password",
+            PASSWORD: user.Password,
           },
         });
 

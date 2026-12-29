@@ -5,11 +5,7 @@ import { newMockCognitoService } from "../__tests__/mockCognitoService";
 import { newMockUserPoolService } from "../__tests__/mockUserPoolService";
 import { TestContext } from "../__tests__/testContext";
 import * as TDB from "../__tests__/testDataBuilder";
-import {
-  InvalidParameterError,
-  InvalidPasswordError,
-  NotAuthorizedError,
-} from "../errors";
+import { InvalidParameterError, NotAuthorizedError } from "../errors";
 import PrivateKey from "../keys/cognitoLocal.private.json";
 import { UserPoolService } from "../services";
 import { ChangePassword, ChangePasswordTarget } from "./changePassword";
@@ -103,7 +99,9 @@ describe("ChangePassword target", () => {
         PreviousPassword: "abc",
         ProposedPassword: "def",
       })
-    ).rejects.toEqual(new InvalidPasswordError());
+    ).rejects.toEqual(
+      new NotAuthorizedError("Incorrect username or password.")
+    );
 
     expect(mockUserPoolService.saveUser).not.toHaveBeenCalled();
   });

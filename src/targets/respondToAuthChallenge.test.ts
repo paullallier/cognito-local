@@ -228,7 +228,27 @@ describe("RespondToAuthChallenge target", () => {
   });
 
   describe("ChallengeName=NEW_PASSWORD_REQUIRED", () => {
-    const user = TDB.user();
+    const user = TDB.user({ UserStatus: "FORCE_CHANGE_PASSWORD" });
+
+    it("refuses a user who has no temporary password to change", async () => {
+      mockUserPoolService.getUserByUsername.mockResolvedValue(
+        TDB.user({ UserStatus: "CONFIRMED" })
+      );
+      await expect(
+        respondToAuthChallenge(TestContext, {
+          ClientId: userPoolClient.ClientId,
+          ChallengeName: "NEW_PASSWORD_REQUIRED",
+          ChallengeResponses: {
+            USERNAME: user.Username,
+            NEW_PASSWORD: "NewPassword1!",
+          },
+          Session: "session",
+        })
+      ).rejects.toEqual(
+        new NotAuthorizedError("Invalid session for the user.")
+      );
+      expect(mockUserPoolService.saveUser).not.toHaveBeenCalled();
+    });
 
     beforeEach(() => {
       mockUserPoolService.getUserByUsername.mockResolvedValue(user);

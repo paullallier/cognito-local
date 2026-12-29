@@ -4,6 +4,7 @@ import {
 } from "aws-sdk/clients/cognitoidentityserviceprovider";
 import { UserNotFoundError } from "../errors";
 import { Services } from "../services";
+import { withNewPassword } from "../services/passwordHistory";
 import { Target } from "./Target";
 
 export type AdminSetUserPasswordTarget = Target<
@@ -27,7 +28,7 @@ export const AdminSetUserPassword =
 
     await userPool.saveUser(ctx, {
       ...user,
-      Password: req.Password,
+      ...withNewPassword(userPool, user, req.Password),
       UserLastModifiedDate: clock.get(),
       UserStatus: req.Permanent ? "CONFIRMED" : "FORCE_CHANGE_PASSWORD",
     });

@@ -4,12 +4,9 @@ import {
 } from "aws-sdk/clients/cognitoidentityserviceprovider";
 import jwt from "jsonwebtoken";
 import { Services } from "../services";
-import {
-  InvalidParameterError,
-  InvalidPasswordError,
-  NotAuthorizedError,
-} from "../errors";
+import { InvalidParameterError, NotAuthorizedError } from "../errors";
 import { Token } from "../services/tokenGenerator";
+import { withNewPassword } from "../services/passwordHistory";
 import { Target } from "./Target";
 
 export type ChangePasswordTarget = Target<
@@ -38,12 +35,14 @@ export const ChangePassword =
     }
 
     if (req.PreviousPassword !== user.Password) {
-      throw new InvalidPasswordError();
+      // Cognito answers a wrong password as NotAuthorizedException; InvalidPasswordException
+      // is only for a new password that breaks the pool policy.
+      throw new NotAuthorizedError("Incorrect username or password.");
     }
 
     await userPool.saveUser(ctx, {
       ...user,
-      Password: req.ProposedPassword,
+      ...withNewPassword(userPool, user, req.ProposedPassword),
       UserLastModifiedDate: clock.get(),
     });
 
