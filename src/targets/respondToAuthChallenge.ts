@@ -9,6 +9,7 @@ import {
   UnsupportedError,
 } from "../errors";
 import { Services } from "../services";
+import { User } from "../services/userPoolService";
 import { withNewPassword } from "../services/passwordHistory";
 import { Target } from "./Target";
 
@@ -53,16 +54,21 @@ export const RespondToAuthChallenge =
       throw new NotAuthorizedError();
     }
 
+    // The user as saved by this challenge: anything stored later (the refresh
+    // token) must build on it, or it would undo the challenge's changes.
+    let savedUser: User;
+
     if (req.ChallengeName === "SMS_MFA") {
       if (user.MFACode !== req.ChallengeResponses.SMS_MFA_CODE) {
         throw new CodeMismatchError();
       }
 
-      await userPool.saveUser(ctx, {
+      savedUser = {
         ...user,
         MFACode: undefined,
         UserLastModifiedDate: clock.get(),
-      });
+      };
+      await userPool.saveUser(ctx, savedUser);
     } else if (req.ChallengeName === "NEW_PASSWORD_REQUIRED") {
       if (!req.ChallengeResponses.NEW_PASSWORD) {
         throw new InvalidParameterError(
@@ -76,12 +82,13 @@ export const RespondToAuthChallenge =
         throw new NotAuthorizedError("Invalid session for the user.");
       }
 
-      await userPool.saveUser(ctx, {
+      savedUser = {
         ...user,
         ...withNewPassword(userPool, user, req.ChallengeResponses.NEW_PASSWORD),
         UserLastModifiedDate: clock.get(),
         UserStatus: "CONFIRMED",
-      });
+      };
+      await userPool.saveUser(ctx, savedUser);
     } else {
       throw new UnsupportedError(
         `respondToAuthChallenge with ChallengeName=${req.ChallengeName}`
@@ -112,7 +119,7 @@ export const RespondToAuthChallenge =
 
     // Like Cognito, the refresh token issued when a challenge completes is usable
     // with REFRESH_TOKEN_AUTH, so store it as InitiateAuth does.
-    await userPool.storeRefreshToken(ctx, tokens.RefreshToken, user);
+    await userPool.storeRefreshToken(ctx, tokens.RefreshToken, savedUser);
 
     return {
       ChallengeParameters: {},

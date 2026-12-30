@@ -167,7 +167,10 @@ describe("RespondToAuthChallenge target", () => {
         expect(mockUserPoolService.storeRefreshToken).toHaveBeenCalledWith(
           TestContext,
           "refresh",
-          user
+          expect.objectContaining({
+            Username: user.Username,
+            MFACode: undefined,
+          })
         );
 
         expect(mockTokenGenerator.generate).toHaveBeenCalledWith(
@@ -276,6 +279,24 @@ describe("RespondToAuthChallenge target", () => {
         })
       ).rejects.toEqual(
         new InvalidParameterError("Missing required parameter NEW_PASSWORD")
+      );
+    });
+
+    it("stores the refresh token on the user with the new password", async () => {
+      await respondToAuthChallenge(TestContext, {
+        ClientId: userPoolClient.ClientId,
+        ChallengeName: "NEW_PASSWORD_REQUIRED",
+        ChallengeResponses: {
+          USERNAME: user.Username,
+          NEW_PASSWORD: "foo",
+        },
+        Session: "Session",
+      });
+
+      expect(mockUserPoolService.storeRefreshToken).toHaveBeenCalledWith(
+        TestContext,
+        "refresh",
+        expect.objectContaining({ Password: "foo", UserStatus: "CONFIRMED" })
       );
     });
 
