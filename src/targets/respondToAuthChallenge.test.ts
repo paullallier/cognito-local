@@ -30,6 +30,11 @@ describe("RespondToAuthChallenge target", () => {
   beforeEach(() => {
     clock = new ClockFake(currentDate);
     mockTokenGenerator = newMockTokenGenerator();
+    mockTokenGenerator.generate.mockResolvedValue({
+      AccessToken: "access",
+      IdToken: "id",
+      RefreshToken: "refresh",
+    });
     mockTriggers = newMockTriggers();
     mockUserPoolService = newMockUserPoolService({
       Id: userPoolClient.UserPoolId,
@@ -159,6 +164,11 @@ describe("RespondToAuthChallenge target", () => {
         expect(output.AuthenticationResult?.AccessToken).toEqual("access");
         expect(output.AuthenticationResult?.IdToken).toEqual("id");
         expect(output.AuthenticationResult?.RefreshToken).toEqual("refresh");
+        expect(mockUserPoolService.storeRefreshToken).toHaveBeenCalledWith(
+          TestContext,
+          "refresh",
+          user
+        );
 
         expect(mockTokenGenerator.generate).toHaveBeenCalledWith(
           TestContext,
